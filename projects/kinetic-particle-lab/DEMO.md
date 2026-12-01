@@ -4,10 +4,11 @@ This runbook describes a repeatable demonstration. The no-camera path is suitabl
 
 ## 45-second no-camera demo
 
-1. Open the live demo and leave **Demo mode** running.
-2. Show the six geometry buttons and select **Heart**, **Saturn**, then **Galaxy** to demonstrate direct manipulation.
-3. Select **Demo mode**. The system cycles through all six shapes automatically while the particle field pulses and rotates.
-4. Pause, resume, and reset the field to show the interaction controls.
+1. Open the GitHub Pages demo after completing the one-time Pages activation in the project README, or run the site locally.
+2. Leave **Demo mode** running.
+3. Show the six geometry buttons and select **Heart**, **Saturn**, then **Galaxy** to demonstrate direct manipulation.
+4. Select **Demo mode**. The system cycles through all six shapes automatically while the particle field pulses and rotates.
+5. Pause, resume, and reset the field to show the interaction controls.
 
 Expected result: the particle cloud morphs smoothly between recognizable forms; no webcam permission prompt appears in demo mode.
 
