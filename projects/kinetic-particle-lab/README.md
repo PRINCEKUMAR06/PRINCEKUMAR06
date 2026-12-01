@@ -4,9 +4,17 @@ A browser-based 3D particle experience built with **Three.js** and **MediaPipe T
 
 ## Live demo
 
-After GitHub Pages is enabled and the deployment workflow succeeds:
+The intended GitHub Pages URL is:
 
 **https://princekumar06.github.io/PRINCEKUMAR06/projects/kinetic-particle-lab/**
+
+The source and workflow are committed. GitHub requires a one-time Pages setup in this repository before the live URL can become available:
+
+1. Open the repository **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions** and save.
+3. Open **Actions → Deploy Kinetic Particle Lab to GitHub Pages** and run the workflow (or push another project change).
+
+The workflow is configured to deploy the repository after Pages is enabled. GitHub's Actions token cannot enable Pages for this repository automatically, so the one-time setting must be changed by a repository administrator.
 
 ## Features
 
