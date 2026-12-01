@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070912">
+  <meta name="description" content="An interactive 3D particle laboratory powered by Three.js and on-device MediaPipe hand tracking.">
+  <title>Kinetic Particle Lab — Gesture-controlled 3D</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070912;
+      --panel: rgba(14, 18, 34, .78);
+      --line: rgba(160, 177, 255, .15);
+      --text: #f3f5ff;
+      --muted: #8c94b0;
+      --cyan: #6ef4ed;
+      --violet: #a78bfa;
+      --pink: #f08bc5;
+      --mono: 'DM Mono', ui-monospace, monospace;
+      --sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; margin: 0; }
+    body {
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 46%, #111833 0%, #090d1a 42%, var(--bg) 78%);
+      color: var(--text);
+      font-family: var(--sans);
+    }
+    button { font: inherit; }
+    #stage { position: fixed; inset: 0; overflow: hidden; }
+    #stage::before, #stage::after {
+      content: ''; position: absolute; pointer-events: none; border-radius: 50%; filter: blur(85px); opacity: .22;
+    }
+    #stage::before { width: 36vw; height: 36vw; min-width: 280px; min-height: 280px; top: 19%; left: 22%; background: #5141b6; }
+    #stage::after { width: 31vw; height: 31vw; min-width: 240px; min-height: 240px; right: 12%; bottom: 4%; background: #087f8c; opacity: .16; }
+    #canvas-container { position: absolute; inset: 0; z-index: 1; }
+    #canvas-container canvas { display: block; width: 100%; height: 100%; }
+    .grain { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: .055; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.48'/%3E%3C/svg%3E"); }
+    .topbar { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 27px 34px; }
+    .brand { display: flex; align-items: center; gap: 12px; letter-spacing: .12em; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+    .brand-mark { display: grid; place-items: center; width: 31px; height: 31px; border: 1px solid rgba(110,244,237,.45); border-radius: 10px; color: var(--cyan); box-shadow: 0 0 24px rgba(110,244,237,.12), inset 0 0 16px rgba(110,244,237,.08); }
+    .top-meta { display: flex; align-items: center; gap: 18px; color: var(--muted); font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .live-dot { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+    .hero { position: absolute; z-index: 4; top: 17%; left: clamp(24px, 7vw, 112px); max-width: 430px; pointer-events: none; }
+    .eyebrow { color: var(--cyan); font: 10px var(--mono); letter-spacing: .22em; text-transform: uppercase; }
+    h1 { margin: 15px 0 13px; font-size: clamp(35px, 5vw, 62px); line-height: .99; letter-spacing: -.065em; font-weight: 700; }
+    h1 span { display: block; color: transparent; background: linear-gradient(100deg, #e8f2ff 4%, #86f4ec 55%, #a78bfa 100%); -webkit-background-clip: text; background-clip: text; }
+    .hero p { max-width: 330px; margin: 0; color: #9ba4bf; font-size: 13px; line-height: 1.75; }
+    .hint-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+    .hint { padding: 7px 10px; border: 1px solid var(--line); border-radius: 99px; color: #c4cce3; background: rgba(15,20,39,.42); font: 9px var(--mono); letter-spacing: .04em; }
+    .panel { position: absolute; z-index: 6; right: clamp(18px, 3vw, 42px); top: 50%; width: 274px; transform: translateY(-43%); padding: 17px; border: 1px solid var(--line); border-radius: 17px; background: linear-gradient(155deg, rgba(18,24,45,.86), rgba(9,13,27,.7)); box-shadow: 0 24px 75px rgba(0,0,0,.28); backdrop-filter: blur(20px); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; }
+    .panel-title { color: #dfe5ff; font: 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    .status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font: 9px var(--mono); text-transform: uppercase; }
+    .status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #6f7897; }
+    .status.ready::before { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+    .shape-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .shape-btn, .action-btn { border: 1px solid rgba(151,166,221,.16); border-radius: 10px; color: #adb7d4; background: rgba(255,255,255,.025); cursor: pointer; transition: border-color .18s, background .18s, color .18s, transform .18s; }
+    .shape-btn { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px; font-size: 10px; }
+    .shape-btn:hover, .action-btn:hover { border-color: rgba(110,244,237,.48); color: white; background: rgba(110,244,237,.07); }
+    .shape-btn:active, .action-btn:active { transform: translateY(1px); }
+    .shape-btn[aria-pressed="true"] { border-color: rgba(110,244,237,.68); color: var(--cyan); background: rgba(110,244,237,.09); box-shadow: inset 0 0 18px rgba(110,244,237,.05); }
+    .shape-icon { color: #8793bb; font-size: 14px; }
+    .section-label { margin: 17px 0 8px; color: #7f89a8; font: 9px var(--mono); letter-spacing: .13em; text-transform: uppercase; }
+    .action-stack { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .action-btn { min-height: 38px; padding: 8px 9px; font-size: 10px; }
+    .action-btn.primary { border-color: rgba(110,244,237,.42); color: #081016; background: linear-gradient(100deg, #74e9e3, #9bcaed); font-weight: 800; }
+    .action-btn.primary:hover { color: #081016; filter: brightness(1.08); }
+    .action-btn.wide { grid-column: span 2; }
+    .meter-wrap { margin-top: 15px; }
+    .meter-head { display: flex; justify-content: space-between; margin-bottom: 7px; color: #818ba9; font: 9px var(--mono); text-transform: uppercase; }
+    .meter { height: 3px; overflow: hidden; border-radius: 10px; background: rgba(150,165,214,.14); }
+    .meter-fill { width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--violet)); transition: width .2s; }
+    .camera-card { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 9px; border: 1px solid rgba(151,166,221,.12); border-radius: 11px; background: rgba(0,0,0,.12); }
+    .camera-frame { position: relative; width: 60px; height: 48px; overflow: hidden; border-radius: 7px; background: linear-gradient(135deg,#1c2945,#080c19); }
+    #webcam { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .88; display: none; }
+    .camera-placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: #647291; font-size: 18px; }
+    .camera-copy strong { display: block; margin-bottom: 4px; color: #d7def3; font-size: 10px; font-weight: 700; }
+    .camera-copy span { color: #7f89a8; font: 9px var(--mono); }
+    .footer { position: absolute; z-index: 5; left: 34px; right: 34px; bottom: 23px; display: flex; justify-content: space-between; align-items: end; color: #697391; font: 9px var(--mono); letter-spacing: .07em; text-transform: uppercase; pointer-events: none; }
+    .footer strong { color: #a5afcb; font-weight: 400; }
+    .toast { position: absolute; z-index: 10; left: 50%; bottom: 60px; max-width: min(90vw, 420px); transform: translate(-50%, 15px); padding: 10px 14px; border: 1px solid rgba(110,244,237,.25); border-radius: 99px; background: rgba(11,17,31,.92); color: #dce7f8; font: 10px var(--mono); text-align: center; opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .loading { position: absolute; z-index: 7; inset: 0; display: grid; place-items: center; color: #a6b3d3; font: 10px var(--mono); letter-spacing: .16em; text-transform: uppercase; pointer-events: none; transition: opacity .35s; }
+    .loading.hidden { opacity: 0; }
+    button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    @media (max-width: 760px) {
+      body { overflow: auto; }
+      #stage { position: relative; min-height: 100svh; }
+      .topbar { padding: 18px 18px; }
+      .top-meta { gap: 8px; font-size: 8px; }
+      .hero { top: 14%; left: 22px; max-width: 75%; }
+      h1 { font-size: clamp(36px, 11vw, 55px); }
+      .hero p { max-width: 260px; font-size: 11px; }
+      .hint-row { display: none; }
+      .panel { top: auto; bottom: 68px; left: 50%; right: auto; width: min(92vw, 340px); transform: translateX(-50%); padding: 13px; }
+      .camera-card { display: none; }
+      .footer { left: 18px; right: 18px; bottom: 18px; font-size: 8px; }
+      .footer span:last-child { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="stage" aria-label="Kinetic Particle Lab interactive 3D experience">
+    <div id="canvas-container" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">✳</span><span>Kinetic / Particle Lab</span></div>
+      <div class="top-meta"><span><i class="live-dot"></i>Realtime graphics</span><span>WebGL · CV · 3D</span></div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">Interactive experiment 001</div>
+      <h1>Shape the <span>invisible.</span></h1>
+      <p>A living particle field that responds to your hands. Switch forms, bend the field, and explore the space between motion and mathematics.</p>
+      <div class="hint-row" aria-label="Gesture shortcuts">
+        <span class="hint">OPEN PALM / CHANGE FORM</span>
+        <span class="hint">PINCH / EXPAND FIELD</span>
+        <span class="hint">MOVE / ATTRACT PARTICLES</span>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="Particle controls">
+      <div class="panel-head"><span class="panel-title">Field controls</span><span id="system-status" class="status ready">Demo active</span></div>
+      <div class="section-label">Select a geometry</div>
+      <div class="shape-grid" id="shape-grid">
+        <button class="shape-btn" data-shape="sphere" aria-pressed="true"><span>01 / Sphere</span><span class="shape-icon">◉</span></button>
+        <button class="shape-btn" data-shape="heart" aria-pressed="false"><span>02 / Heart</span><span class="shape-icon">♡</span></button>
+        <button class="shape-btn" data-shape="saturn" aria-pressed="false"><span>03 / Saturn</span><span class="shape-icon">◎</span></button>
+        <button class="shape-btn" data-shape="flower" aria-pressed="false"><span>04 / Flower</span><span class="shape-icon">✿</span></button>
+        <button class="shape-btn" data-shape="galaxy" aria-pressed="false"><span>05 / Galaxy</span><span class="shape-icon">✳</span></button>
+        <button class="shape-btn" data-shape="helix" aria-pressed="false"><span>06 / Helix</span><span class="shape-icon">⌁</span></button>
+      </div>
+      <div class="section-label">Interaction mode</div>
+      <div class="action-stack">
+        <button id="demo-btn" class="action-btn primary">▶ Demo mode</button>
+        <button id="camera-btn" class="action-btn">◎ Enable camera</button>
+        <button id="pause-btn" class="action-btn">Ⅱ Pause</button>
+        <button id="reset-btn" class="action-btn">↺ Reset field</button>
+      </div>
+      <div class="meter-wrap">
+        <div class="meter-head"><span>Gesture energy</span><span id="energy-value">0%</span></div>
+        <div class="meter"><div class="meter-fill" id="energy-fill"></div></div>
+      </div>
+      <div class="camera-card">
+        <div class="camera-frame"><video id="webcam" playsinline muted></video><div class="camera-placeholder" id="camera-placeholder">⌁</div></div>
+        <div class="camera-copy"><strong id="camera-title">Camera is off</strong><span id="camera-detail">No video is being captured</span></div>
+      </div>
+    </aside>
+
+    <div id="loading" class="loading">Building particle field ✷ initialising GP</div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <footer class="footer"><span>Built for curiosity / <strong>PRINCE KUMAR</strong></span><span>Hand landmarks run locally in your browser</span></footer>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+
+    const PARTICLE_COUNT = 11000;
+    const SHAPE_KEYS = ['sphere', 'heart', 'saturn', 'flower', 'galaxy', 'helix'];
+    const SHAPE_LABELS = { sphere: 'Sphere', heart: 'Heart', saturn: 'Saturn', flower: 'Flower', galaxy: 'Galaxy', helix: 'Helix' };
+    const $ = (id) => document.getElementById(id);
+
+    const ui = {
+      container: $('canvas-container'), loading: $('loading'), toast: $('toast'),
+      status: $('system-status'), webcam: $('webcam'), cameraButton: $('camera-btn'),
+      demoButton: $('demo-btn'), pauseButton: $('pause-btn'), resetButton: $('reset-btn'),
+      cameraTitle: $('camera-title'), cameraDetail: $('camera-detail'),
+      cameraPlaceholder: $('camera-placeholder'), energyValue: $('energy-value'), energyFill: $('energy-fill')
+    };
+
+    let scene, camera, renderer, geometry, material, particles, clock;
+    let targetPositions = new Float32Array(PARTICLE_COUNT * 3);
+    let paused = false;
+    let demoMode = true;
+    let demoStartedAt = performance.now();
+    let currentShape = 'sphere';
+    let handLandmarker = null;
+    let stream = null;
+    let tracking = false;
+    let lastVideoTime = -1;
+    let lastShapeSwitch = 0;
+    let wasOpenPalm = false;
+    let handTarget = new THREE.Vector3(0, 0, 0);
+    let handEnergy = 0;
+    let toastTimer = 0;
+
+    const vertexShader = `
+      uniform float uTime;
+      uniform float uExpansion;
+      uniform float uInteraction;
+      uniform vec3 uHand;
+      attribute vec3 aColor;
+      attribute float aSize;
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        vec3 p = position;
+        float wave = sin(uTime * 0.8 + p.y * 0.035 + p.x * 0.02);
+        p += vec3(sin(uTime * 0.55 + p.y * 0.025), cos(uTime * 0.48 + p.x * 0.025), wave) * 0.65;
+        vec3 radial = normalize(p + vec3(0.0001));
+        p += radial * uExpansion * 18.0;
+        vec3 away = p - uHand;
+        float distanceToHand = length(away);
+        float influence = exp(-distanceToHand * distanceToHand / 1850.0);
+        p += normalize(away + vec3(0.0001)) * influence * uInteraction * 15.0;
+        vec4 viewPosition = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * viewPosition;
+        gl_PointSize = clamp(aSize * (280.0 / max(1.0, -viewPosition.z)), 1.0, 9.0);
+        vColor = aColor;
+        vAlpha = 0.72 + 0.28 * sin(uTime * 1.4 + aSize * 3.0);
+      }
+    `;
+
+    const fragmentShader = `
+      uniform float uTime;
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float radius = length(uv);
+        if (radius > 0.5) discard;
+        float glow = 1.0 - smoothstep(0.05, 0.5, radius);
+        vec3 tint = vec3(0.42, 0.96, 0.92) * (0.08 + 0.08 * sin(uTime * 1.3));
+        gl_FragColor = vec4(vColor + tint, glow * vAlpha);
+      }
+    `;
+
+    function randomSphere(radius, index) {
+      const y = 1 - 2 * Math.random();
+      const angle = Math.PI * (3 - Math.sqrt(5)) * index;
+      const ring = Math.sqrt(Math.max(0, 1 - y * y));
+      const r = radius * (0.82 + Math.random() * 0.18);
+      return [Math.cos(angle) * ring * r, y * r, Math.sin(angle) * ring * r];
+    }
+
+    function makeShape(name) {
+      const out = new Float32Array(PARTICLE_COUNT * 3);
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        let p;
+        const t = Math.random() * Math.PI * 2;
+        if (name === 'sphere') {
+          p = randomSphere(38, i);
+        } else if (name === 'heart') {
+          const x = 16 * Math.pow(Math.sin(t), 3);
+          const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+          const fill = Math.sqrt(Math.random());
+          p = [x * 2.1 * fill, y * 2.1 * fill, (Math.random() - 0.5) * 15 * fill];
+        } else if (name === 'saturn') {
+          if (Math.random() < 0.32) {
+            p = randomSphere(23, i);
+          } else {
+            const a = Math.random() * Math.PI * 2;
+            const r = 35 + Math.random() * 25;
+            p = [Math.cos(a) * r, (Math.random() - 0.5) * 2.8, Math.sin(a) * r];
+          }
+        } else if (name === 'flower') {
+          const a = Math.random() * Math.PI * 2;
+          const r = 8 + 31 * Math.abs(Math.sin(4 * a)) * Math.sqrt(Math.random());
+          p = [r * Math.cos(a), r * Math.sin(a), (Math.random() - 0.5) * 12];
+        } else if (name === 'galaxy') {
+          const arm = Math.floor(Math.random() * 4);
+          const r = Math.pow(Math.random(), 0.62) * 52;
+          const a = arm * Math.PI / 2 + r * 0.105 + (Math.random() - 0.5) * 0.42;
+          p = [Math.cos(a) * r, (Math.random() - 0.5) * (3 + r * 0.1), Math.sin(a) * r];
+        } else {
+          const y = (Math.random() - 0.5) * 88;
+          const a = y * 0.13 + Math.random() * 0.55;
+          const r = 16 + Math.random() * 5;
+          p = [Math.cos(a) * r, y, Math.sin(a) * r];
+        }
+        out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2];
+      }
+      return out;
+    }
+
+    function setShape(name, showMessage = true) {
+      if (!SHAPE_KEYS.includes(name)) return;
+      currentShape = name;
+      targetPositions = makeShape(name);
+      document.querySelectorAll('.shape-btn').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.shape === name));
+      });
+      if (showMessage) notify(`${SHAPE_LABELS[name]} geometry loaded`);
+    }
+
+    function initThree() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.set(0, 0, 142);
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      ui.container.appendChild(renderer.domElement);
+
+      const positions = new Float32Array(PARTICLE_COUNT * 3);
+      const colors = new Float32Array(PARTICLE_COUNT * 3);
+      const sizes = new Float32Array(PARTICLE_COUNT);
+      const color = new THREE.Color();
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const p = randomSphere(52, i);
+        positions.set(p, i * 3);
+        color.setHSL(0.48 + Math.random() * 0.24, 0.78, 0.54 + Math.random() * 0.18);
+        colors.set([color.r, color.g, color.b], i * 3);
+        sizes[i] = 1.4 + Math.random() * 2.5;
+      }
+      geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      material = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 }, uExpansion: { value: 0 }, uInteraction: { value: 0 },
+          uHand: { value: new THREE.Vector3(0, 0, 0) }
+        },
+        vertexShader, fragmentShader, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      particles = new THREE.Points(geometry, material);
+      scene.add(particles);
+      clock = new THREE.Clock();
+      targetPositions = makeShape('sphere');
+      window.addEventListener('resize', onResize);
+    }
+
+    function onResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!renderer || paused) return;
+      const elapsed = clock.getElapsedTime();
+      material.uniforms.uTime.value = elapsed;
+      material.uniforms.uHand.value.lerp(handTarget, 0.12);
+      material.uniforms.uInteraction.value = THREE.MathUtils.lerp(material.uniforms.uInteraction.value, tracking ? 1 : (demoMode ? 0.45 : 0), 0.06);
+
+      let expansionTarget = 0;
+      if (demoMode && !tracking) expansionTarget = 0.28 + Math.sin(elapsed * 1.25) * 0.34;
+      else if (handEnergy > 0.78) expansionTarget = 1.0;
+      material.uniforms.uExpansion.value = THREE.MathUtils.lerp(material.uniforms.uExpansion.value, expansionTarget, 0.055);
+
+      if (demoMode && !tracking && performance.now() - demoStartedAt > 5200) {
+        demoStartedAt = performance.now();
+        const next = (SHAPE_KEYS.indexOf(currentShape) + 1) % SHAPE_KEYS.length;
+        setShape(SHAPE_KEYS[next], false);
+      }
+
+      const attr = geometry.attributes.position;
+      const current = attr.array;
+      const speed = 0.045;
+      for (let i = 0; i < current.length; i++) current[i] += (targetPositions[i] - current[i]) * speed;
+      attr.needsUpdate = true;
+      particles.rotation.y = elapsed * 0.085;
+      particles.rotation.z = Math.sin(elapsed * 0.12) * 0.055;
+      particles.rotation.x = Math.sin(elapsed * 0.09) * 0.035;
+      renderer.render(scene, camera);
+    }
+
+    function notify(message) {
+      ui.toast.textContent = message;
+      ui.toast.classList.add('show');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => ui.toast.classList.remove('show'), 2100);
+    }
+
+    function setStatus(label, ready = false) {
+      ui.status.textContent = label;
+      ui.status.classList.toggle('ready', ready);
+    }
+
+    function setEnergy(value) {
+      handEnergy = Math.max(0, Math.min(1, value));
+      const pct = Math.round(handEnergy * 100);
+      ui.energyValue.textContent = `${pct}%`;
+      ui.energyFill.style.width = `${pct}%`;
+    }
+
+    function distance2D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+    function analyzeHand(landmarks) {
+      const wrist = landmarks[0];
+      const indexMcp = landmarks[5];
+      const palmScale = Math.max(0.04, distance2D(wrist, indexMcp));
+      const thumbIndexRatio = distance2D(landmarks[4], landmarks[8]) / palmScale;
+      const fingerPairs = [[8, 6], [12, 10], [16, 14], [20, 18]];
+      let extended = 0;
+      for (const [tip, pip] of fingerPairs) {
+        if (distance2D(landmarks[tip], wrist) > distance2D(landmarks[pip], wrist) * 1.12) extended++;
+      }
+      const openPalm = extended >= 4 && thumbIndexRatio > 0.55;
+      const pinch = thumbIndexRatio < 0.42;
+      const fist = extended <= 1 && !pinch;
+      return { openPalm, pinch, fist, extended, thumbIndexRatio };
+    }
+
+    async function startCamera() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        notify('Camera needs HTTPS or localhost in a supported browser');
+        ui.cameraDetail.textContent = 'Secure context required';
+        return;
+      }
+      ui.cameraButton.disabled = true;
+      ui.cameraButton.textContent = 'Loading model…';
+      ui.cameraTitle.textContent = 'Preparing hand tracker';
+      ui.cameraDetail.textContent = 'Loading on-device vision model';
+      try {
+        if (!handLandmarker) {
+          const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+          const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+          try {
+            handLandmarker = await HandLandmarker.createFromOptions(vision, {
+              baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
+              runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.55,
+              minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+            });
+          } catch (gpuError) {
+            handLandmarker = await HandLandmarker.createFromOptions(vision, {
+              baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+              runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.55,
+              minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+            });
+          }
+        }
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+        ui.webcam.srcObject = stream;
+        await ui.webcam.play();
+        ui.webcam.style.display = 'block';
+        ui.cameraPlaceholder.style.display = 'none';
+        tracking = true;
+        demoMode = false;
+        ui.demoButton.textContent = '▶ Demo mode';
+        ui.cameraButton.textContent = '■ Stop camera';
+        ui.cameraButton.disabled = false;
+        ui.cameraTitle.textContent = 'Hand tracking active';
+        ui.cameraDetail.textContent = 'Frames processed on-device';
+        setStatus('Tracking', true);
+        notify('Camera connected — show an open palm to switch shapes');
+        detectFrame();
+      } catch (error) {
+        ui.cameraButton.disabled = false;
+        ui.cameraButton.textContent = '◎ Enable camera';
+        ui.cameraTitle.textContent = 'Camera unavailable';
+        ui.cameraDetail.textContent = error?.name === 'NotAllowedError' ? 'Permission was denied' : 'Check browser and network access';
+        setStatus('Demo active', true);
+        notify(error?.name === 'NotAllowedError' ? 'Camera permission denied. Demo mode is still available.' : 'Could not start camera. Try demo mode or check your connection.');
+        stopCamera(false);
+      }
+    }
+
+    function detectFrame() {
+      if (!tracking || !handLandmarker) return;
+      if (ui.webcam.readyState >= 2 && ui.webcam.currentTime !== lastVideoTime) {
+        lastVideoTime = ui.webcam.currentTime;
+        try {
+          const result = handLandmarker.detectForVideo(ui.webcam, performance.now());
+          if (result.landmarks?.length) {
+            const landmarks = result.landmarks[0];
+            const gesture = analyzeHand(landmarks);
+            const x = (0.5 - landmarks[9].x) * Math.min(window.innerWidth * 0.19, 86);
+            const y = (0.5 - landmarks[9].y) * Math.min(window.innerHeight * 0.2, 58);
+            handTarget.set(x, y, 0);
+            const energy = gesture.pinch ? 1 : gesture.fist ? 0.16 : gesture.openPalm ? 0.62 : 0.25;
+            setEnergy(energy);
+            if (gesture.openPalm && !wasOpenPalm && performance.now() - lastShapeSwitch > 1350) {
+              lastShapeSwitch = performance.now();
+              const next = (SHAPE_KEYS.indexOf(currentShape) + 1) % SHAPE_KEYS.length;
+              setShape(SHAPE_KEYS[next]);
+            }
+            wasOpenPalm = gesture.openPalm;
+            ui.cameraDetail.textContent = gesture.pinch ? 'Pinch detected · field expansion' : gesture.openPalm ? 'Open palm · shape switch' : `${gesture.extended} fingers extended`;
+          } else {
+            wasOpenPalm = false;
+            setEnergy(0);
+            ui.cameraDetail.textContent = 'Show one hand to the camera';
+          }
+        } catch (error) {
+          console.warn('Hand tracking frame skipped:', error);
+        }
+      }
+      requestAnimationFrame(detectFrame);
+    }
+
+    function stopCamera(updateStatus = true) {
+      tracking = false;
+      if (stream) stream.getTracks().forEach((track) => track.stop());
+      stream = null;
+      ui.webcam.pause();
+      ui.webcam.srcObject = null;
+      ui.webcam.style.display = 'none';
+      ui.cameraPlaceholder.style.display = 'grid';
+      ui.cameraButton.textContent = '◎ Enable camera';
+      ui.cameraButton.disabled = false;
+      ui.cameraTitle.textContent = 'Camera is off';
+      ui.cameraDetail.textContent = 'No video is being captured';
+      handTarget.set(0, 0, 0);
+      wasOpenPalm = false;
+      setEnergy(0);
+      if (updateStatus) setStatus(demoMode ? 'Demo active' : 'Idle', true);
+    }
+
+    function startDemo() {
+      if (tracking) stopCamera(false);
+      demoMode = true;
+      demoStartedAt = performance.now();
+      ui.demoButton.textContent = '✓ Demo running';
+      setStatus('Demo active', true);
+      setEnergy(0.38);
+      notify('Demo started — forms morph automatically');
+    }
+
+    function resetField() {
+      paused = false;
+      ui.pauseButton.textContent = 'Ⅱ Pause';
+      particles.rotation.set(0, 0, 0);
+      handTarget.set(0, 0, 0);
+      setEnergy(0);
+      setShape('sphere', false);
+      startDemo();
+      notify('Particle field reset');
+    }
+
+    document.querySelectorAll('.shape-btn').forEach((button) => {
+      button.addEventListener('click', () => {
+        demoMode = false;
+        ui.demoButton.textContent = '▶ Demo mode';
+        setStatus(tracking ? 'Tracking' : 'Manual', true);
+        setShape(button.dataset.shape);
+      });
+    });
+    ui.cameraButton.addEventListener('click', () => tracking ? stopCamera() : startCamera());
+    ui.demoButton.addEventListener('click', startDemo);
+    ui.pauseButton.addEventListener('click', () => {
+      paused = !paused;
+      ui.pauseButton.textContent = paused ? '▶ Resume' : 'Ⅱ Pause';
+      notify(paused ? 'Animation paused' : 'Animation resumed');
+    });
+    ui.resetButton.addEventListener('click', resetField);
+
+    try {
+      initThree();
+      animate();
+      ui.loading.classList.add('hidden');
+      window.setTimeout(() => ui.loading.remove(), 500);
+    } catch (error) {
+      console.error(error);
+      ui.loading.textContent = 'WebGL could not initialize — try a modern browser with hardware acceleration';
+      ui.loading.classList.remove('hidden');
+      setStatus('GPU unavailable');
+    }
+
+    window.addEventListener('beforeunload', () => {
+      stopCamera(false);
+      handLandmarker?.close();
+      renderer?.dispose();
+    });
+  </script>
+</body>
+</html>
