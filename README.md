@@ -10,9 +10,9 @@ BCA graduate | Software Engineering | AI/ML and NLP
 ### Kinetic Particle Lab — Three.js + MediaPipe
 An interactive 3D particle system with six morphing geometries, custom GPU shaders, and opt-in on-device hand tracking. Includes a no-camera demo mode, manual controls, and a GitHub Pages deployment workflow.
 
-- [Project overview and demo instructions](./projects/kinetic-particle-lab/README.md)
-- [Live prototype](https://princekumar06.github.io/PRINCEKUMAR06/projects/kinetic-particle-lab/)
+- [Project overview, setup and live-demo activation](./projects/kinetic-particle-lab/README.md)
 - [45-second demo runbook](./projects/kinetic-particle-lab/DEMO.md)
+- [Prototype source](./projects/kinetic-particle-lab/index.html)
 
 ### City Weather — Go API + React
 A full-stack city weather application with a Go HTTP API, React/Axios frontend, OpenWeatherMap integration, Dockerfiles, Docker Compose, handler tests and a GitHub Actions workflow.
