@@ -1,0 +1,12 @@
+{
+  "name": "step-grid-footstep-energy-iot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Piezoelectric footstep energy harvesting with ESP32 cloud telemetry",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" }
+}
